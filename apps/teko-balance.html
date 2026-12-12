@@ -1,0 +1,307 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+<title>てこのつり合い大実験！3D実験用てこラボ</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+<style>
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  body { margin:0; font-family:"Hiragino Maru Gothic ProN","Hiragino Sans","Noto Sans JP",sans-serif; background:#f7f5ef; color:#222; overflow:hidden; }
+  body.no-ruby rt { display:none; }
+  header { height:56px; display:flex; align-items:center; gap:10px; padding:0 14px; background:#fff; border-bottom:2px solid #222; }
+  header h1 { font-size:19px; margin:0; }
+  header .spacer { flex:1; }
+  #wrap { display:flex; height:calc(100vh - 56px); }
+  #stage { flex:1; position:relative; }
+  #stage canvas { display:block; }
+  #panel { width:308px; background:#fff; border-left:2px solid #222; padding:14px; overflow-y:auto; }
+  #panel h2 { font-size:15px; margin:14px 0 6px; border-left:6px solid #2b6cb0; padding-left:8px; }
+  #panel h2:first-child { margin-top:0; }
+  .calc { font-size:16px; line-height:1.75; background:#f0ede4; border-radius:8px; padding:10px 12px; }
+  .calc .eq { font-weight:bold; }
+  button { font-family:inherit; font-size:15px; border:2px solid #222; background:#fff; border-radius:8px; padding:8px 10px; margin:3px 2px; cursor:pointer; min-height:42px; }
+  button:active { transform:scale(.97); }
+  button.on { background:#222; color:#fff; }
+  button.primary { background:#2b6cb0; border-color:#2b6cb0; color:#fff; }
+  button.warn { background:#b02a30; border-color:#b02a30; color:#fff; }
+  button.slot { min-width:40px; padding:8px 4px; }
+  button.slot.sel { background:#e8a13a; border-color:#e8a13a; color:#fff; }
+  button.slot.has { box-shadow: inset 0 -5px 0 #2b6cb0; }
+  #lamp { display:none; margin-top:10px; background:#2f9e44; color:#fff; font-weight:bold; text-align:center; border-radius:8px; padding:10px; font-size:16px; }
+  #answer { display:none; margin-top:10px; background:#fff3d6; border:2px solid #e8a13a; border-radius:8px; padding:10px; font-size:16px; }
+  #modal { display:none; position:fixed; inset:0; background:rgba(0,0,0,.45); align-items:center; justify-content:center; z-index:10; }
+  #modal .box { background:#fff; border-radius:12px; padding:24px; max-width:540px; width:88%; font-size:18px; line-height:1.9; }
+  @media (max-width:760px){ #panel{ width:216px; } header h1{ font-size:15px; } }
+</style>
+</head>
+<body>
+<header>
+  <h1>てこのつり合い<ruby>大実験<rt>だいじっけん</rt></ruby>！</h1>
+  <div class="spacer"></div>
+  <button id="btn-ruby" class="on">ふりがな</button>
+  <button id="btn-sound" class="on"><ruby>音<rt>おと</rt></ruby></button>
+  <button id="btn-summary" class="primary">まとめ</button>
+</header>
+<div id="wrap">
+  <div id="stage"></div>
+  <aside id="panel">
+    <h2><ruby>計算<rt>けいさん</rt></ruby></h2>
+    <div class="calc" id="calc"></div>
+    <div id="lamp">カチッ！<ruby>水平<rt>すいへい</rt></ruby>につり合った！</div>
+    <div id="answer"></div>
+    <h2>おもりを<ruby>置<rt>お</rt></ruby>く<ruby>場所<rt>ばしょ</rt></ruby></h2>
+    <div id="slots"></div>
+    <h2>おもりの<ruby>重<rt>おも</rt></ruby>さ</h2>
+    <div>
+      <button class="wbtn" data-w="10">10g</button>
+      <button class="wbtn" data-w="20">20g</button>
+      <button class="wbtn" data-w="40">40g</button>
+      <button class="wbtn" data-w="0">はずす</button>
+    </div>
+    <h2>見るもの</h2>
+    <button id="tgl-num" class="on"><ruby>数字<rt>すうじ</rt></ruby></button>
+    <button id="tgl-arrow" class="on"><ruby>力<rt>ちから</rt></ruby>の<ruby>矢印<rt>やじるし</rt></ruby></button>
+    <h2>カメラ</h2>
+    <div id="cams"></div>
+    <h2>モード</h2>
+    <button id="btn-quiz" class="primary">ミステリークイズに<ruby>挑戦<rt>ちょうせん</rt></ruby></button>
+    <button id="btn-check" style="display:none">こたえあわせ</button>
+    <button id="btn-reset">ぜんぶはずす</button>
+  </aside>
+</div>
+<div id="modal"><div class="box">
+  <div>てこがつり合うきまり：<ruby>左<rt>ひだり</rt></ruby>と<ruby>右<rt>みぎ</rt></ruby>の「きょり×<ruby>重<rt>おも</rt></ruby>さ」が<ruby>同<rt>おな</rt></ruby>じになると、<ruby>水平<rt>すいへい</rt></ruby>につり合う。<br><ruby>支点<rt>してん</rt></ruby>には、<ruby>全部<rt>ぜんぶ</rt></ruby>のおもりの<ruby>重<rt>おも</rt></ruby>さがかかる！</div>
+  <button id="btn-close" class="primary" style="margin-top:14px">とじる</button>
+</div></div>
+
+<script>
+// ===== 物理計算（ここ1か所に集約。表示数字は必ずこの結果を使う） =====
+// state: {L:{1..6:重さg}, R:{1..6:重さg}}  0は「なし」
+function computeMoments(state){
+  let left=0, right=0, total=0;
+  for(let d=1; d<=6; d++){
+    const lw = state.L[d]||0, rw = state.R[d]||0;
+    left += d*lw; right += d*rw; total += lw+rw;
+  }
+  return { left:left, right:right, total:total, balanced:(left===right && left>0) };
+}
+
+// ===== 状態 =====
+const state = { L:{}, R:{} };
+let selSide='L', selPos=3, quiz=null; // quiz={side,pos,weight}
+
+// ===== 音・ふりがな・まとめ（土台） =====
+let audioCtx=null;
+function beep(freq, dur){
+  if(!document.getElementById('btn-sound').classList.contains('on')) return;
+  try{
+    audioCtx = audioCtx || new (window.AudioContext||window.webkitAudioContext)();
+    const o=audioCtx.createOscillator(), g=audioCtx.createGain();
+    o.frequency.value=freq||880; o.connect(g); g.connect(audioCtx.destination);
+    g.gain.setValueAtTime(0.12, audioCtx.currentTime);
+    g.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime+(dur||0.18));
+    o.start(); o.stop(audioCtx.currentTime+(dur||0.18));
+  }catch(e){}
+}
+document.getElementById('btn-ruby').onclick = e=>{ document.body.classList.toggle('no-ruby'); e.target.classList.toggle('on'); };
+document.getElementById('btn-sound').onclick = e=>{ e.target.classList.toggle('on'); };
+document.getElementById('btn-summary').onclick = ()=>{ document.getElementById('modal').style.display='flex'; };
+document.getElementById('btn-close').onclick = ()=>{ document.getElementById('modal').style.display='none'; };
+
+// ===== 3Dシーン =====
+const stage = document.getElementById('stage');
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0xf7f5ef);
+const camera = new THREE.PerspectiveCamera(45, 1, 0.1, 200);
+const renderer = new THREE.WebGLRenderer({antialias:true});
+renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+renderer.shadowMap.enabled = true;
+stage.appendChild(renderer.domElement);
+const controls = new THREE.OrbitControls(camera, renderer.domElement);
+controls.enableDamping = true;
+scene.add(new THREE.AmbientLight(0xffffff, 0.55));
+const key = new THREE.DirectionalLight(0xffffff, 0.9);
+key.position.set(6,10,5); key.castShadow = true; scene.add(key);
+const ground = new THREE.Mesh(new THREE.PlaneGeometry(40,40), new THREE.MeshStandardMaterial({color:0xe8e2d4}));
+ground.rotation.x = -Math.PI/2; ground.receiveShadow = true; scene.add(ground);
+
+// 実験台と支点
+const desk = new THREE.Mesh(new THREE.BoxGeometry(11,0.3,3), new THREE.MeshStandardMaterial({color:0x9a8b74}));
+desk.position.y = 0.15; desk.receiveShadow = true; scene.add(desk);
+const fulcrum = new THREE.Mesh(new THREE.ConeGeometry(0.55,1.1,4), new THREE.MeshStandardMaterial({color:0x666c74, metalness:0.7, roughness:0.35}));
+fulcrum.position.y = 0.85; fulcrum.rotation.y = Math.PI/4; fulcrum.castShadow = true; scene.add(fulcrum);
+const post = new THREE.Mesh(new THREE.CylinderGeometry(0.09,0.09,0.6,12), new THREE.MeshStandardMaterial({color:0x666c74, metalness:0.7, roughness:0.35}));
+post.position.y = 0.6; scene.add(post);
+
+// 棒（てこのうで）：支点の高さで回転するグループ
+const BAR_Y = 1.45, SLOT = 0.78;
+const barGroup = new THREE.Group(); barGroup.position.set(0, BAR_Y, 0); scene.add(barGroup);
+const bar = new THREE.Mesh(new THREE.BoxGeometry(11.4,0.16,0.5), new THREE.MeshStandardMaterial({color:0xc9a86a, roughness:0.6}));
+bar.castShadow = true; barGroup.add(bar);
+
+// 目盛り数字（Canvasテクスチャ）
+function makeLabel(text, color){
+  const c=document.createElement('canvas'); c.width=128; c.height=128;
+  const x=c.getContext('2d'); x.fillStyle=color||'#222'; x.font='bold 84px sans-serif';
+  x.textAlign='center'; x.textBaseline='middle'; x.fillText(text,64,68);
+  const t=new THREE.CanvasTexture(c);
+  const s=new THREE.Sprite(new THREE.SpriteMaterial({map:t, transparent:true}));
+  s.scale.set(0.5,0.5,1); return s;
+}
+for(let d=1; d<=6; d++){
+  [-1,1].forEach(sgn=>{
+    const lab = makeLabel(String(d)); lab.position.set(sgn*d*SLOT, 0.42, 0); barGroup.add(lab);
+  });
+}
+// 水準器バブル
+const bubble = new THREE.Mesh(new THREE.SphereGeometry(0.09,16,16), new THREE.MeshStandardMaterial({color:0xb02a30}));
+bubble.position.set(0,0.2,0); barGroup.add(bubble);
+
+// おもりと矢印の置き場
+const weightMeshes = {}, arrowGroup = new THREE.Group(); scene.add(arrowGroup);
+const metal = new THREE.MeshStandardMaterial({color:0xb9bec6, metalness:0.85, roughness:0.3});
+const mysteryMat = new THREE.MeshStandardMaterial({color:0x7a4fa3, roughness:0.5});
+function slotX(side,pos){ return (side==='L'?-1:1)*pos*SLOT; }
+function rebuildWeights(){
+  Object.keys(weightMeshes).forEach(k=>{ barGroup.remove(weightMeshes[k]); delete weightMeshes[k]; });
+  ['L','R'].forEach(side=>{
+    for(let d=1; d<=6; d++){
+      const w = state[side][d]||0; if(!w) continue;
+      const isMystery = quiz && quiz.side===side && quiz.pos===d;
+      const h = 0.24 + w*0.006;
+      const m = new THREE.Mesh(new THREE.CylinderGeometry(0.19,0.19,h,20), isMystery?mysteryMat:metal);
+      m.position.set(slotX(side,d), -0.14-h/2, 0); m.castShadow = true;
+      barGroup.add(m); weightMeshes[side+d]=m;
+      const lab = makeLabel(isMystery?'?':(w+'g'), isMystery?'#7a4fa3':'#2b6cb0');
+      lab.position.set(slotX(side,d), -0.14-h-0.3, 0); barGroup.add(lab); weightMeshes[side+d+'t']=lab;
+    }
+  });
+  rebuildArrows();
+}
+function rebuildArrows(){
+  while(arrowGroup.children.length) arrowGroup.remove(arrowGroup.children[0]);
+  if(!document.getElementById('tgl-arrow').classList.contains('on')) return;
+  const tilt = barGroup.rotation.z;
+  ['L','R'].forEach(side=>{
+    for(let d=1; d<=6; d++){
+      const w = state[side][d]||0; if(!w) continue;
+      const len = 0.4 + w*0.022;
+      const a = new THREE.ArrowHelper(new THREE.Vector3(0,-1,0), new THREE.Vector3(slotX(side,d), BAR_Y-0.5, 0), len, 0x2b6cb0, 0.22, 0.14);
+      arrowGroup.add(a);
+    }
+  });
+  const mm = computeMoments(state);
+  if(mm.total>0){
+    const len = 0.4 + mm.total*0.016;
+    const a = new THREE.ArrowHelper(new THREE.Vector3(0,1,0), new THREE.Vector3(0, 0.35, 0), len, 0xb02a30, 0.3, 0.2);
+    arrowGroup.add(a);
+  }
+}
+
+// カメラプリセット
+const CAMS = { '全体':[7.5,5,9], '正面':[0,2.6,11.5], '支点ズーム':[2.6,2.4,4.2] };
+const camDiv = document.getElementById('cams');
+Object.keys(CAMS).forEach(name=>{
+  const b=document.createElement('button'); b.textContent=name;
+  b.onclick=()=>{ camera.position.set(CAMS[name][0],CAMS[name][1],CAMS[name][2]); controls.target.set(0,1.2,0); };
+  camDiv.appendChild(b);
+});
+camera.position.set(7.5,5,9); controls.target.set(0,1.2,0);
+function resize(){
+  const w=stage.clientWidth, h=stage.clientHeight;
+  renderer.setSize(w,h); camera.aspect=w/h; camera.updateProjectionMatrix();
+}
+window.addEventListener('resize', resize); resize();
+
+// ===== UI：場所えらび・重さボタン・計算表示 =====
+const slotsDiv = document.getElementById('slots');
+['L','R'].forEach(side=>{
+  const row=document.createElement('div');
+  const head=document.createElement('span'); head.textContent = side==='L'?'左 ':'右 '; row.appendChild(head);
+  for(let d=1; d<=6; d++){
+    const b=document.createElement('button'); b.className='slot'; b.textContent=d; b.dataset.side=side; b.dataset.pos=d;
+    b.onclick=()=>{ selSide=side; selPos=d; refreshUI(); };
+    row.appendChild(b);
+  }
+  slotsDiv.appendChild(row);
+});
+document.querySelectorAll('.wbtn').forEach(b=>{
+  b.onclick=()=>{
+    if(quiz && quiz.side===selSide && quiz.pos===selPos) return; // クイズのおもりは動かせない
+    const w=parseInt(b.dataset.w,10);
+    if(w===0) delete state[selSide][selPos]; else state[selSide][selPos]=w;
+    refreshUI();
+  };
+});
+document.getElementById('tgl-num').onclick = e=>{ e.target.classList.toggle('on'); refreshUI(); };
+document.getElementById('tgl-arrow').onclick = e=>{ e.target.classList.toggle('on'); rebuildArrows(); };
+document.getElementById('btn-reset').onclick = ()=>{ state.L={}; state.R={}; quiz=null;
+  document.getElementById('btn-check').style.display='none'; document.getElementById('answer').style.display='none'; refreshUI(); };
+document.getElementById('btn-quiz').onclick = ()=>{
+  state.L={}; state.R={};
+  const side = Math.random()<0.5?'L':'R';
+  const pos = 1+Math.floor(Math.random()*6);
+  const weight = [10,20,40][Math.floor(Math.random()*3)];
+  quiz = { side:side, pos:pos, weight:weight };
+  state[side][pos]=weight; selSide = side==='L'?'R':'L'; selPos=3;
+  document.getElementById('btn-check').style.display=''; document.getElementById('answer').style.display='none';
+  refreshUI();
+};
+document.getElementById('btn-check').onclick = ()=>{
+  if(!quiz) return;
+  const mm = computeMoments(state);
+  const ans = document.getElementById('answer');
+  ans.style.display='block';
+  ans.textContent = mm.balanced ? ('せいかい！？のおもりは '+quiz.weight+'g でした。') : ('まだつり合っていません。？のおもりは '+quiz.weight+'g でした。');
+  if(mm.balanced) beep(1046,0.25);
+};
+let wasBalanced=false;
+function refreshUI(){
+  rebuildWeights();
+  document.querySelectorAll('button.slot').forEach(b=>{
+    const s=b.dataset.side, p=parseInt(b.dataset.pos,10);
+    b.classList.toggle('sel', s===selSide && p===selPos);
+    b.classList.toggle('has', !!(state[s][p]));
+  });
+  const mm = computeMoments(state);
+  const showNum = document.getElementById('tgl-num').classList.contains('on');
+  const calc = document.getElementById('calc');
+  if(showNum){
+    const parts=(side)=>{ const a=[]; for(let d=1;d<=6;d++){ const w=state[side][d]||0; if(w) a.push(d+'×'+w); } return a.length?a.join(' + '):'0'; };
+    calc.innerHTML = '<span class="eq">左：</span>'+parts('L')+' ＝ '+mm.left+'<br><span class="eq">右：</span>'+parts('R')+' ＝ '+mm.right+'<br><span class="eq">支点にかかる重さ：</span>'+mm.total+'g';
+  } else {
+    calc.textContent = '数字は かくれています。頭の中で計算してみよう。';
+  }
+  document.getElementById('lamp').style.display = mm.balanced ? 'block':'none';
+  if(mm.balanced && !wasBalanced) beep(880,0.18);
+  wasBalanced = mm.balanced;
+}
+
+// ===== アニメーション：モーメント差で傾き、減衰して止まる =====
+let angle=0, vel=0;
+function animate(){
+  requestAnimationFrame(animate);
+  const mm = computeMoments(state);
+  const diff = mm.right - mm.left; // 右が重いと右へ傾く
+  const target = Math.max(-0.32, Math.min(0.32, -diff*0.004));
+  const k=0.02, damp=0.92;
+  vel += (target-angle)*k; vel *= damp; angle += vel;
+  barGroup.rotation.z = angle;
+  bubble.position.x = -angle*1.6;
+  controls.update(); renderer.render(scene,camera);
+}
+refreshUI(); animate();
+
+// ===== 自己診断（コンソール）：検証ケース3つ =====
+(function(){
+  const t=(s)=>computeMoments(s);
+  const c1=t({L:{3:20},R:{6:10}}), c2=t({L:{2:40},R:{}}), c3=t({L:{2:40},R:{4:20}});
+  console.log('CASE1', c1.left===60&&c1.right===60&&c1.balanced&&c1.total===30 ? 'OK':'NG', JSON.stringify(c1));
+  console.log('CASE2', (!c2.balanced&&c2.left===80&&c2.total===40) ? 'OK':'NG', JSON.stringify(c2));
+  console.log('CASE3', c3.left===80&&c3.right===80&&c3.balanced&&c3.total===60 ? 'OK':'NG', JSON.stringify(c3));
+})();
+</script>
+</body>
+</html>

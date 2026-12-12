@@ -1,0 +1,102 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>授業アプリ集</title>
+<style>
+  * { box-sizing: border-box; }
+  body { margin:0; font-family:"Hiragino Kaku Gothic ProN","Hiragino Sans","Noto Sans JP",sans-serif; background:#f7f5ef; color:#222; }
+  header { background:#fff; border-bottom:2px solid #222; padding:18px 20px 14px; }
+  header h1 { font-size:24px; margin:0 0 6px; }
+  header p { margin:0; font-size:14px; line-height:1.7; color:#444; }
+  main { max-width:960px; margin:0; padding:18px 20px 32px; }
+  .filters { margin-bottom:18px; }
+  .filters .row { display:flex; flex-wrap:wrap; align-items:center; gap:6px; margin-bottom:8px; }
+  .filters .label { font-size:14px; font-weight:bold; width:44px; }
+  .filters button { font-family:inherit; font-size:14px; border:2px solid #222; background:#fff; border-radius:8px; padding:6px 12px; cursor:pointer; min-height:38px; }
+  .filters button.on { background:#222; color:#fff; }
+  #count { font-size:14px; color:#444; margin:0 0 10px; }
+  ul.apps { list-style:none; margin:0; padding:0; }
+  ul.apps li { background:#fff; border:2px solid #222; border-radius:10px; padding:14px 16px; margin-bottom:12px; }
+  ul.apps h2 { font-size:18px; margin:0 0 6px; }
+  ul.apps h2 a { color:#222; text-decoration:none; }
+  ul.apps h2 a:hover { text-decoration:underline; }
+  .tags { margin:0 0 8px; }
+  .tag { display:inline-block; font-size:12px; font-weight:bold; color:#2b6cb0; border:2px solid #2b6cb0; border-radius:6px; padding:2px 8px; margin-right:6px; }
+  .desc { font-size:14px; line-height:1.7; margin:0 0 10px; }
+  a.open { display:inline-block; font-size:15px; font-weight:bold; color:#fff; background:#2b6cb0; border:2px solid #2b6cb0; border-radius:8px; padding:8px 22px; text-decoration:none; }
+  #empty { display:none; font-size:14px; color:#444; }
+  footer { border-top:2px solid #222; background:#fff; padding:14px 20px; font-size:13px; line-height:1.7; color:#444; }
+</style>
+</head>
+<body>
+<header>
+  <h1>授業アプリ集</h1>
+  <p>ブラウザで開いてすぐ使える、授業用の学習アプリの一覧です。登録はいりません。<br>アプリは端末の中だけで動き、入力した内容がサーバーに送られることはありません。</p>
+</header>
+<main>
+  <div class="filters">
+    <div class="row" id="f-subject">
+      <span class="label">教科</span>
+      <button class="on" data-v="all">すべて</button>
+      <button data-v="国語">国語</button>
+      <button data-v="算数">算数</button>
+      <button data-v="理科">理科</button>
+      <button data-v="社会">社会</button>
+      <button data-v="外国語">外国語</button>
+    </div>
+    <div class="row" id="f-grade">
+      <span class="label">学年</span>
+      <button class="on" data-v="all">すべて</button>
+      <button data-v="1年">1年</button>
+      <button data-v="2年">2年</button>
+      <button data-v="3年">3年</button>
+      <button data-v="4年">4年</button>
+      <button data-v="5年">5年</button>
+      <button data-v="6年">6年</button>
+    </div>
+  </div>
+  <p id="count"></p>
+  <ul class="apps" id="list">
+    <li data-subject="理科" data-grade="6年">
+      <h2><a href="apps/teko-balance.html">てこのつり合い大実験</a></h2>
+      <p class="tags"><span class="tag">理科</span><span class="tag">6年</span></p>
+      <p class="desc">おもりの重さと置く場所を変えて、てこが水平につり合うきまりを見つける3D実験アプリ。ミステリークイズつき。</p>
+      <a class="open" href="apps/teko-balance.html">開く</a>
+    </li>
+  </ul>
+  <p id="empty">この条件のアプリはまだありません。</p>
+</main>
+<footer>
+  1人1台端末（Chromebook・iPad）での利用を想定しています。アプリはこれから少しずつ増やしていきます。
+</footer>
+<script>
+  let selSubject = 'all', selGrade = 'all';
+  function apply(){
+    let n = 0;
+    document.querySelectorAll('#list li').forEach(li => {
+      const ok = (selSubject === 'all' || li.dataset.subject === selSubject) &&
+                 (selGrade === 'all' || li.dataset.grade === selGrade);
+      li.style.display = ok ? '' : 'none';
+      if (ok) n++;
+    });
+    document.getElementById('count').textContent = n + '件のアプリ';
+    document.getElementById('empty').style.display = n ? 'none' : 'block';
+  }
+  function wire(id, set){
+    document.querySelectorAll('#' + id + ' button').forEach(b => {
+      b.onclick = () => {
+        document.querySelectorAll('#' + id + ' button').forEach(x => x.classList.remove('on'));
+        b.classList.add('on');
+        set(b.dataset.v);
+        apply();
+      };
+    });
+  }
+  wire('f-subject', v => { selSubject = v; });
+  wire('f-grade', v => { selGrade = v; });
+  apply();
+</script>
+</body>
+</html>
